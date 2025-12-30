@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="hdc.edu.cn.mapper.UserMapper">
+
+
+    <resultMap id="UserInfoMap" type="hdc.edu.cn.dto.UserInfoDto">
+        <result column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="balance" property="balance"/>
+        <result column="id_card_name" property="idCardName"/>
+        <result column="id_card_number" property="idCardNumber"/>
+    </resultMap>
+    <select id="UserInfoById" resultMap="UserInfoMap">
+        SELECT
+        p.id,
+        p.username,
+        p.phone,
+        p.email,
+        p.balance,
+        pt.id_card_name,
+        pt.id_card_number
+        FROM sys_user p
+        LEFT JOIN user_auth pt ON p.id = pt.user_id
+        where p.id = #{id}
+
+    </select>
+
+
+</mapper>
+

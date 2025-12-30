@@ -1,0 +1,61 @@
+.login { //页面
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  background-color: #333;
+  overflow: hidden;
+
+  .login-box { //div
+    width: 1000px;
+    height: 474.38px;
+    border-radius: 8px;
+    display: flex;
+    overflow: hidden;
+
+    //.login-img {//div中左图片
+    //  width: 60%;
+    //  height: auto;
+    //}
+
+    .login-form { //div中右表单
+      background: #ffffff;
+      width: 40%;
+      border-radius: 0px 8px 8px 0px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      .login-form-title { //表单中标题
+        height: 36px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin-bottom: 40px;
+      }
+
+      .login-item{
+        margin-bottom: 30px;
+      }
+
+      .login-btn { //表单中按钮
+        border-radius: 15px;
+        padding: 15px 20px ;
+        margin-bottom: 15px;
+        font-weight: 500;
+        font-size: 14px;
+        border: 0;
+        background-color: #ffc200;
+        color: #333333;
+      }
+
+      .flex{
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        text-align: right;
+      }
+    }
+
+  }
+}

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="hdc.edu.cn.mapper.StockIoRecordsMapper">
+
+    <select id="getStorageItemStock" resultType="hdc.edu.cn.dto.StorageItemIoDTO">
+        SELECT
+            w.name AS storage_name,
+            p.name AS item_name,
+            SUM(CASE
+                    WHEN s.io_type = 1 THEN s.quantity
+                    WHEN s.io_type = 0 THEN -s.quantity
+                    ELSE 0
+                END) AS total_quantity
+        FROM io_records s
+                 JOIN items p ON s.item_id = p.id
+                 JOIN storages w ON s.storage_id = w.id
+        WHERE p.isDelete = 0
+          AND s.item_id = #{itemId}
+        GROUP BY s.storage_id, s.item_id
+    </select>
+
+</mapper>

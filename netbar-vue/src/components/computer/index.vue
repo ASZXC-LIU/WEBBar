@@ -1,0 +1,367 @@
+<template>
+    <div class="container">
+        <el-card class="table-card" shadow="hover">
+            <!-- 操作区 -->
+            <div class="action-bar">
+                <el-button v-permission="'admin'" type="primary" @click="handleAdd()">添加</el-button>
+                <el-button v-permission="'admin'" type="danger" @click="handleBatchDelete"
+                    :disabled="multipleSelection.length === 0">批量删除</el-button>
+                <el-button @click="toggleSelection()">清空选项</el-button>
+                <el-input v-model="search" placeholder="搜索类型名称" clearable  class="search-input" />
+            </div>
+
+            <!-- 表格 -->
+            <el-table ref="multipleTableRef" :data="classData" border stripe highlight-current-row row-key="computerId"
+                class="custom-table" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" />
+                <el-table-column property="computerId" label="机位ID" />
+                <el-table-column property="usageFlag" label="状态">
+                    <template #default="scope">
+                        <el-tag v-if="scope.row.usageFlag === 1" type="success">空闲</el-tag>
+                        <el-tag v-if="scope.row.usageFlag === 0" type="danger">使用中</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column property="notes" label="信息" />
+                <el-table-column v-permission="'admin'" label="操作" width="180" align="center">
+                    <template #default="scope">
+                        <el-button type="text" @click="handleEdit(scope.row)">修改</el-button>
+                        <el-button type="text" @click="DeleteOne(scope.$index, scope.row)">删除</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+
+
+
+            <!-- 分页 -->
+            <div class="pagination-wrapper">
+                <el-pagination background layout="total, prev, pager, next" :total="queryParams.total"
+                    v-model:current-page="queryParams.page" :page-size="queryParams.pageSize"
+                    @update:current-page="handlePageChange" />
+            </div>
+
+
+            <!-- 更新对话框 -->
+            <el-dialog :title="title" v-model="dialogUpdate" width="30%">
+                <el-form :model="formData" label-width="100px">
+                    <el-form-item label="机位ID">
+                        <el-input v-model="formData.computerId" disabled></el-input>
+                    </el-form-item>
+                    <el-form-item label="状态">
+
+                        <el-switch v-model="formData.usageFlag" :active-value="1" :inactive-value="0"> </el-switch>
+                    </el-form-item>
+                    <el-form-item label="信息">
+                        <el-input v-model="formData.notes" placeholder="请输入信息" />
+                    </el-form-item>
+                </el-form>
+
+                <template #footer>
+                    <div class="dialog-footer">
+                        <el-button @click="cancel()">取消</el-button>
+                        <el-button type="primary" @click="submitForm()">确定</el-button>
+                    </div>
+                </template>
+            </el-dialog>
+
+            <!-- 添加对话框 -->
+            <el-dialog :title="title" v-model="dialogAdd" width="30%">
+                <el-form :model="formData" label-width="100px">
+                    <el-form-item label="信息">
+                        <el-input v-model="formData.notes" placeholder="请输入信息" />
+                    </el-form-item>
+                </el-form>
+
+                <template #footer>
+                    <div class="dialog-footer">
+                        <el-button @click="cancel()">取消</el-button>
+                        <el-button type="primary" @click="submitAdd()">确定</el-button>
+                    </div>
+                </template>
+            </el-dialog>
+        </el-card>
+    </div>
+</template>
+
+<style scoped>
+/* 整体页面背景渐变+居中 */
+.container {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: start;
+    background: linear-gradient(135deg, #f0f9ff, #dbeafe);
+    padding: 40px 20px;
+    box-sizing: border-box;
+}
+
+/* 卡片整体 */
+.table-card {
+    width: 100%;
+    max-width: 1000px;
+    border-radius: 16px;
+    box-shadow: 0 8px 20px rgb(0 0 0 / 0.1);
+    padding: 30px;
+    background-color: #ffffff;
+}
+
+/* 操作栏区域 */
+.action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 20px;
+    align-items: center;
+}
+
+/* 搜索框样式 */
+.search-input {
+    flex: 1;
+    max-width: 220px;
+}
+
+/* 表格样式 */
+.custom-table {
+    width: 100%;
+}
+
+/* 分页器区域 */
+.pagination-wrapper {
+    margin-top: 24px;
+    display: flex;
+    justify-content: flex-end;
+}
+</style>
+
+
+<script>
+import { onMounted, ref, watch } from 'vue'
+import { getList, add, update, deleteOne, deleteMany } from '@/api/computer'
+
+import { ElMessage, ElMessageBox } from 'element-plus'
+export default {
+    name: 'Dish',
+    setup() {
+        const multipleTableRef = ref([])
+        const search = ref('')
+        const classData = ref([])
+        const multipleSelection = ref([])
+        const queryParams = ref({
+            computerId: '',
+            usageFlag: 0,
+            notes: '',
+            total: 0,
+            page: 1,
+            pageSize: 5
+        })
+        const formData = ref({
+            computerId: '',
+            usageFlag: 1,
+            notes: '',
+        })
+        const dialogUpdate = ref(false)
+        const dialogAdd = ref(false)
+        const title = ref('')
+
+
+        const handleSelectionChange = (val) => {
+            multipleSelection.value = val;
+        }
+
+
+        const toggleSelection = () => {
+            multipleTableRef.value.clearSelection();
+        }
+        const handlePageChange = (val) => {
+            queryParams.value.page = val
+            fetchData()
+            toggleSelection() // 清空选择
+        }
+
+        const handleEdit = async (row) => {
+
+
+            // 打开弹窗前，确保分类列表已加载
+            dialogUpdate.value = true;
+            Object.assign(formData.value, row);  // 拷贝 row 到 formData
+        };
+
+        const statusEdit = (row) => {
+            const query = {
+                computerId: row.computerId,
+                usageFlag: row.usageFlag === 1 ? 0 : 1
+            };
+
+
+        }
+
+
+        const handleDelete = (row) => {
+            const ids = [row.computerId] // 单个删除也传数组
+            deleteDishs({ ids }).then(res => {
+                if (res.code == 200) {
+                    ElMessage.success(res.message ? res.message : '删除成功!');
+                } else {
+                    ElMessage.error(res.message ? res.message : '删除失败!');
+                }
+            })
+        }
+
+        const DeleteOne = (index, row) => {
+            ElMessageBox.confirm('是否删除该数据?', '提示', {
+                type: 'warning'
+            }).then(() => {
+                deleteOne(row).then(res => {
+                    if (res.code == 200) {
+                        ElMessage.success(res.message ? res.message : '删除成功!');
+                        fetchData();
+                    } else {
+                        ElMessage.error(res.message ? res.message : '删除失败!');
+                    }
+                })
+            }).catch(() => {
+                ElMessage.info('已取消删除')
+            })
+
+        }
+        const fetchData = () => {
+            getList(queryParams.value).then(res => {
+                console.log(res)
+                classData.value = res.data.records
+                console.log(classData.value)
+                queryParams.value.page = Number(res.data.current)
+                queryParams.value.pageSize = Number(res.data.size)
+                queryParams.value.total = Number(res.data.total)
+            })
+        }
+
+        function cleanQueryParams() {
+            queryParams.value.computerId = '';
+            queryParams.value.usageFlag = 0;
+            queryParams.value.notes = '';
+        }
+        function handleAdd() {
+            cleanFormData()
+            title.value = '添加'
+            dialogAdd.value = true
+
+        }
+        const cleanFormData = () => {
+            formData.value = {
+                computerId: '',
+                usageFlag: 0,
+                notes: '',
+            }
+        }
+        const submitAdd = async () => {
+
+            add(formData.value).then(res => {
+                if (res.code == 200) {
+                    ElMessage.success('添加成功!');
+                    dialogAdd.value = false;
+                    fetchData()
+                    cleanFormData()
+                } else {
+                    ElMessage.error(res.message ? res.message : '添加失败!');
+
+                }
+            })
+        }
+
+        const cancel = async () => {
+            cleanQueryParams();
+            cleanFormData();
+            dialogUpdate.value = false;
+            dialogAdd.value = false;
+        }
+        const submitForm = async () => {
+
+            update(formData.value).then(res => {
+                if (res.code == 200) {
+                    ElMessage.success('修改成功!');
+                    dialogUpdate.value = false;
+                    fetchData()
+                } else {
+                    ElMessage.error(res.message ? res.message : '修改失败!');
+
+                    dialogUpdate.value = false;
+                }
+            })
+
+            cleanFormData();
+        }
+
+        const handleBatchDelete = () => {
+            const ids = multipleSelection.value.map(item => item.computerId)
+            deleteMany({ ids }).then(res => {
+                if (res.code == 200) {
+                    ElMessage.success(res.message || '批量删除成功')
+                    fetchData()
+                } else {
+                    ElMessage.error(res.message || '批量删除失败')
+                }
+            })
+        }
+
+
+
+
+        onMounted(() => {
+            fetchData()
+        })
+        watch(search, (newVal) => {
+            if (newVal.trim()) {
+                // 有条件搜索
+                queryParams.value.name = newVal.trim()
+                fetchData({})
+            } else {
+                queryParams.value.name = ''
+                fetchData()
+            }
+        })
+
+        return {
+            multipleTableRef,
+            classData,
+            search,
+            multipleSelection,
+            handleSelectionChange,
+            toggleSelection,
+            handleEdit,
+            handleDelete,
+            handlePageChange,
+            queryParams,
+            dialogUpdate,
+            title,
+            cancel,
+            submitForm,
+            formData,
+            handleBatchDelete,
+            DeleteOne,
+            handleAdd,
+            submitAdd,
+            dialogAdd,
+            statusEdit,
+
+        }
+    }
+}
+
+
+
+
+const handleSelectionChange = (val) => {
+    multipleSelection.value = val;
+}
+const toggleSelection = () => {
+    multipleTableRef.value.clearSelection();
+}
+
+
+
+onMounted(() => {
+    getList(classData).then(res => {
+        classData.value = res.data.data
+    })
+})
+
+</script>
